@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>库存历史 - {{ book.title }}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>库存历史 - 《{{ book.title }}》</h1>
+        <nav>
+            <a href="/">首页</a>
+            <a href="/search">搜索</a>
+            <a href="/llm-search">智能搜索</a>
+            <a href="/cart">购物车</a>
+            <a href="/inventory">库存管理</a>
+            <a href="/auth/logout">退出登录</a>
+        </nav>
+    </header>
+
+    <main>
+        <div class="book-info">
+            <h2>书籍信息</h2>
+            <p><strong>书名:</strong> {{ book.title }}</p>
+            <p><strong>作者:</strong> {{ book.author }}</p>
+            <p><strong>价格:</strong> ¥{{ book.price }}</p>
+            <p><strong>当前库存:</strong> {{ book.stock_quantity }} 本</p>
+        </div>
+
+        <h2>库存操作历史</h2>
+        
+        {% if history_records %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>操作时间</th>
+                            <th>操作类型</th>
+                            <th>数量变化</th>
+                            <th>备注</th>
+                            <th>操作人</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in history_records %}
+                        <tr>
+                            <td>{{ record.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                            <td>
+                                {% if record.operation == 'add' %}
+                                    <span class="operation-badge add">添加</span>
+                                {% elif record.operation == 'remove' %}
+                                    <span class="operation-badge remove">移除</span>
+                                {% elif record.operation == 'restock' %}
+                                    <span class="operation-badge restock">补货</span>
+                                {% elif record.operation == 'purchase' %}
+                                    <span class="operation-badge purchase">购买</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ record.quantity }}</td>
+                            <td>{{ record.note or '-' }}</td>
+                            <td>
+                                {% if record.created_by %}
+                                    用户{{ record.created_by }}
+                                {% else %}
+                                    系统
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>暂无库存操作历史记录</p>
+        {% endif %}
+
+        <div class="actions">
+            <a href="{{ url_for('inventory.index') }}" class="btn">返回库存管理</a>
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2025 书店库存管理系统</p>
+    </footer>
+</body>
+</html>

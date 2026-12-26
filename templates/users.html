@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>用户管理</title>
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+<div class="container-lg py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-9 col-lg-7">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="mb-0">用户管理</h1>
+                <div class="nav-links">
+                    {% if current_user.is_authenticated %}
+                        <span class="me-3">欢迎, {{ current_user.username }}</span>
+                        <a href="/auth/logout" class="btn btn-sm btn-outline-secondary">登出</a>
+                    {% else %}
+                        <a href="/auth/login" class="btn btn-sm btn-outline-primary me-2">登录</a>
+                        <a href="/auth/register" class="btn btn-sm btn-primary">注册</a>
+                    {% endif %}
+                </div>
+            </div>
+            
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="mb-4">
+                        {% for category, msg in messages %}
+                            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                                {{ msg }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="关闭"></button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+            
+            <div class="mb-3">
+                <a href="/" class="btn btn-sm btn-outline-secondary">返回书城</a>
+            </div>
+            
+            <h2 class="h5 mb-3">用户列表</h2>
+            <ul class="list-group">
+                {% for user in users %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>{{ user.username }}</strong>
+                            <div class="text-muted small">用户ID: {{ user.id }}</div>
+                        </div>
+                        <div class="btn-group">
+                            <a class="btn btn-sm btn-outline-secondary" href="/auth/users/edit/{{ user.id }}">编辑</a>
+                            <button type="button" 
+                                    class="btn btn-sm btn-outline-danger" 
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#confirmDeleteModal" 
+                                    data-id="{{ user.id }}" 
+                                    data-username="{{ user.username }}">
+                                删除
+                            </button>
+                        </div>
+                    </li>
+                {% else %}
+                    <li class="list-group-item">暂无用户</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- 删除确认 Modal -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
+<div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+        <form id="deleteForm" method="post" action="">
+            <div class="modal-header">
+                <h5 class="modal-title">确认删除</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <p id="deleteMessage">确定要删除该用户吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="submit" class="btn btn-danger">删除</button>
+            </div>
+        </form>
+    </div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// 在 Modal 显示时设置表单 action 和提示文字
+const confirmDeleteModal = document.getElementById('confirmDeleteModal');
+confirmDeleteModal.addEventListener('show.bs.modal', function (event) {
+    const button = event.relatedTarget;
+    const userId = button.getAttribute('data-id');
+    const username = button.getAttribute('data-username');
+    const deleteForm = document.getElementById('deleteForm');
+    // 相对路径提交到 delete/<id>
+    deleteForm.action = '/auth/users/delete/' + userId;
+    const msg = document.getElementById('deleteMessage');
+    msg.textContent = `确定要删除用户 "${username}" 吗？此操作无法撤销。`;
+});
+</script>
+</body>
+</html>

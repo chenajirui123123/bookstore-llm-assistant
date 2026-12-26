@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>书城</title>
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+<div class="container-lg py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-9 col-lg-7">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="mb-0">书城</h1>
+                <div class="nav-links">
+                    {% if current_user.is_authenticated %}
+                        <span class="user-greeting">欢迎, {{ current_user.username }}</span>
+                        
+                        <!-- 主要功能按钮组 -->
+                        <div class="btn-group main-buttons" role="group">
+                            <a href="/ai_assistant" class="btn btn-sm btn-primary">AI助手</a>
+                            <a href="/cart" class="btn btn-sm btn-success">购物车</a>
+                            <a href="/recommend" class="btn btn-sm btn-info">推荐</a>
+                        </div>
+                        
+                        <!-- 次要功能按钮组 -->
+                        <div class="btn-group secondary-buttons" role="group">
+                            <a href="/inventory" class="btn btn-sm btn-outline-warning">库存</a>
+                            <a href="/auth/users" class="btn btn-sm btn-outline-secondary">用户</a>
+                            <a href="/auth/logout" class="btn btn-sm btn-outline-danger">登出</a>
+                        </div>
+                    {% else %}
+                        <!-- 未登录用户按钮组 -->
+                        <div class="btn-group main-buttons" role="group">
+                            <a href="/ai_assistant" class="btn btn-sm btn-primary">AI助手</a>
+                            <a href="/auth/login" class="btn btn-sm btn-outline-primary">登录</a>
+                            <a href="/auth/register" class="btn btn-sm btn-primary">注册</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="mb-4">
+                        {% for category, msg in messages %}
+                            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                                {{ msg }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="关闭"></button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+            
+            <form action="/search" method="get" class="row g-2 mb-3">
+                <div class="col-sm-8">
+                    <input type="text" name="query" class="form-control" placeholder="智能搜索书籍..." value="{{ search_query or '' }}">
+                </div>
+                <div class="col-sm-2">
+                    <button type="submit" class="btn btn-outline-primary w-100">智能搜索</button>
+                </div>
+                <div class="col-sm-2">
+                    <a class="btn btn-outline-secondary w-100" href="/">查看全部</a>
+                </div>
+            </form>
+            
+            <form action="add" method="post" class="row g-2 mb-4">
+                <div class="col-sm-4">
+                    <input type="text" name="title" class="form-control" placeholder="书名" required>
+                </div>
+                <div class="col-sm-4">
+                    <input type="text" name="author" class="form-control" placeholder="作者" required>
+                </div>
+                <div class="col-sm-2">
+                    <input type="text" name="price" class="form-control" placeholder="价格" required>
+                </div>
+                <div class="col-sm-2">
+                    <button type="submit" class="btn btn-primary w-100">添加书籍</button>
+                </div>
+            </form>
+            
+            <h2 class="h5 mb-3">书籍列表</h2>
+            <ul class="list-group">
+                {% for book in books %}
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div>
+                                <strong>{{ book.title }}</strong>
+                                <div class="text-muted small">作者: {{ book.author }} | 价格: {{ book.price }} | 库存: {{ book.stock_quantity }} 本</div>
+                            </div>
+                            <div class="btn-group">
+                                <a class="btn btn-sm btn-outline-secondary" href="edit/{{ book.id }}">编辑</a>
+                                <button type="submit" 
+                                        form="cart-add-form-{{ book.id }}"
+                                        class="btn btn-sm btn-outline-primary">
+                                    加入购物车
+                                </button>
+                                <form id="cart-add-form-{{ book.id }}" 
+                                      action="/cart/add/{{ book.id }}" 
+                                      method="post" 
+                                      style="display: none;"></form>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#confirmDeleteModal"
+                                        data-id="{{ book.id }}"
+                                        data-title="{{ book.title }}">
+                                    删除
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- 评论显示区域 -->
+                        <div class="mt-4">
+                            <h6 class="mb-2">评论</h6>
+                            {% if book.comments %}
+                                <div class="mb-3">
+                                    {% for comment in book.comments %}
+                                        <div class="border-bottom pb-2 mb-2">
+                                            <div class="d-flex justify-content-between">
+                                                <span class="text-primary small">{{ comment.user.username }}</span>
+                                                <span class="text-muted small">{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                                            </div>
+                                            <div class="text-sm mt-1">{{ comment.content }}</div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="text-muted small mb-3">暂无评论</div>
+                            {% endif %}
+                            
+                            <!-- 评论表单 -->
+                            {% if current_user.is_authenticated %}
+                                <form action="/comments/add/{{ book.id }}" method="post">
+                                    <div class="mb-2">
+                                        <textarea name="content" 
+                                                  class="form-control form-control-sm" 
+                                                  rows="2" 
+                                                  placeholder="写下您的评论..."></textarea>
+                                    </div>
+                                    <div class="text-end">
+                                        <button type="submit" class="btn btn-sm btn-primary">发表评论</button>
+                                    </div>
+                                </form>
+                            {% else %}
+                                <div class="text-muted small">
+                                    <a href="/auth/login">登录</a> 后可发表评论
+                                </div>
+                            {% endif %}
+                        </div>
+                    </li>
+                {% else %}
+                    <li class="list-group-item">暂无书籍</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- 删除确认 Modal -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
+<div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+        <form id="deleteForm" method="post" action="">
+            <div class="modal-header">
+                <h5 class="modal-title">确认删除</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <p id="deleteMessage">确定要删除这本书吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="submit" class="btn btn-danger">删除</button>
+            </div>
+        </form>
+    </div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// 在 Modal 显示时设置表单 action 和提示文字
+const confirmDeleteModal = document.getElementById('confirmDeleteModal');
+confirmDeleteModal.addEventListener('show.bs.modal', function (event) {
+    const button = event.relatedTarget;
+    const bookId = button.getAttribute('data-id');
+    const bookTitle = button.getAttribute('data-title');
+    const deleteForm = document.getElementById('deleteForm');
+    // 相对路径提交到 delete/<id>
+    deleteForm.action = 'delete/' + bookId;
+    const msg = document.getElementById('deleteMessage');
+    msg.textContent = `确定要删除《${bookTitle}》吗？此操作无法撤销。`;
+});
+</script>
+</body>
+</html>

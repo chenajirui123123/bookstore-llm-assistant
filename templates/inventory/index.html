@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>库存管理</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .stock-cell.low-stock {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .operation-selector {
+            margin-bottom: 15px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        .operation-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .operation-tab {
+            padding: 8px 16px;
+            border: 1px solid #dee2e6;
+            background-color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .operation-tab.active {
+            background-color: #0d6efd;
+            color: white;
+            border-color: #0d6efd;
+        }
+        .operation-tab:hover {
+            background-color: #e9ecef;
+        }
+        .operation-tab.active:hover {
+            background-color: #0d6efd;
+        }
+        .operation-form {
+            display: none;
+        }
+        .operation-form.active {
+            display: block;
+        }
+        .inventory-table {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .inventory-summary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .book-card {
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            padding: 15px;
+            background-color: white;
+            transition: box-shadow 0.3s;
+        }
+        .book-card:hover {
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .stock-display {
+            font-size: 1.2em;
+            font-weight: bold;
+            padding: 5px 10px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+        .stock-normal {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .stock-low {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <div class="container-lg py-4">
+        <!-- 页面标题 -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <h1 class="text-center mb-4">📚 书店库存管理系统</h1>
+                <nav class="text-center mb-4">
+                    <a href="/" class="btn btn-outline-primary me-2">🏠 首页</a>
+                    <a href="/search" class="btn btn-outline-primary me-2">🔍 搜索</a>
+                    <a href="/llm-search" class="btn btn-outline-primary me-2">🤖 智能搜索</a>
+                    <a href="/cart" class="btn btn-outline-primary me-2">🛒 购物车</a>
+                    <a href="/auth/logout" class="btn btn-outline-danger">🚪 退出登录</a>
+                </nav>
+            </div>
+        </div>
+
+        <!-- 消息提示 -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="row mb-4">
+                <div class="col-12">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- 操作选择器 -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="operation-selector">
+                    <h5 class="mb-3">🎯 选择操作类型</h5>
+                    <div class="operation-tabs">
+                        <div class="operation-tab active" data-operation="add">➕ 添加库存</div>
+                        <div class="operation-tab" data-operation="remove">➖ 移除库存</div>
+                        <div class="operation-tab" data-operation="set">⚙️ 设置库存</div>
+                    </div>
+                    
+                    <!-- 添加库存表单 -->
+                    <form action="{{ url_for('inventory.add_inventory') }}" method="post" class="operation-form active" id="add-form">
+                        <input type="hidden" name="operation" value="add">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label">书籍</label>
+                                <select name="book_id" class="form-select" required>
+                                    <option value="">请选择书籍</option>
+                                    {% for book in books %}
+                                    <option value="{{ book.id }}">{{ book.title }} (当前: {{ book.stock_quantity }}本)</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">添加数量</label>
+                                <input type="number" name="quantity" class="form-control" min="1" value="1" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">备注</label>
+                                <input type="text" name="note" class="form-control" placeholder="例如：新进货、补充库存等">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">&nbsp;</label>
+                                <button type="submit" class="btn btn-success w-100">✅ 确认添加</button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- 移除库存表单 -->
+                    <form action="{{ url_for('inventory.remove_inventory') }}" method="post" class="operation-form" id="remove-form">
+                        <input type="hidden" name="operation" value="remove">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label">书籍</label>
+                                <select name="book_id" class="form-select" required>
+                                    <option value="">请选择书籍</option>
+                                    {% for book in books %}
+                                    <option value="{{ book.id }}">{{ book.title }} (当前: {{ book.stock_quantity }}本)</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">移除数量</label>
+                                <input type="number" name="quantity" class="form-control" min="1" value="1" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">备注</label>
+                                <input type="text" name="note" class="form-control" placeholder="例如：损坏、丢失等">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">&nbsp;</label>
+                                <button type="submit" class="btn btn-danger w-100">❌ 确认移除</button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- 设置库存表单 -->
+                    <form action="{{ url_for('inventory.update_stock') }}" method="post" class="operation-form" id="set-form">
+                        <input type="hidden" name="operation" value="set">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label">书籍</label>
+                                <select name="book_id" class="form-select" required>
+                                    <option value="">请选择书籍</option>
+                                    {% for book in books %}
+                                    <option value="{{ book.id }}">{{ book.title }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">设置库存</label>
+                                <input type="number" name="quantity" class="form-control" min="0" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">备注</label>
+                                <input type="text" name="note" class="form-control" placeholder="例如：盘点调整、手动设置等">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">&nbsp;</label>
+                                <button type="submit" class="btn btn-warning w-100">⚙️ 确认设置</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 库存列表 -->
+        <div class="row">
+            <div class="col-12">
+                <h2 class="mb-3">📋 库存详情</h2>
+                <div class="inventory-table">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>书名</th>
+                                <th>作者</th>
+                                <th>价格</th>
+                                <th>当前库存</th>
+                                <th>状态</th>
+                                <th>历史记录</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for book in books %}
+                            <tr>
+                                <td>{{ book.id }}</td>
+                                <td>
+                                    <strong>{{ book.title }}</strong>
+                                </td>
+                                <td>{{ book.author }}</td>
+                                <td>¥{{ "%.2f"|format(book.price) }}</td>
+                                <td>
+                                    <span class="stock-display {{ 'stock-normal' if book.stock_quantity >= 5 else 'stock-low' }}">
+                                        {{ book.stock_quantity }} 本
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if book.stock_quantity < 5 %}
+                                        <span class="badge bg-danger">库存不足</span>
+                                    {% elif book.stock_quantity < 10 %}
+                                        <span class="badge bg-warning">库存偏低</span>
+                                    {% else %}
+                                        <span class="badge bg-success">库存充足</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('inventory.history', book_id=book.id) }}" class="btn btn-sm btn-outline-info">📜 查看历史</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 库存汇总 -->
+        <div class="row">
+            <div class="col-12">
+                <div class="inventory-summary">
+                    <h3>📊 库存汇总统计</h3>
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <h4>{{ books|length }}</h4>
+                            <p>书籍种类</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h4>{{ books|sum(attribute='stock_quantity') }}</h4>
+                            <p>总库存量</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h4>{{ books|selectattr('stock_quantity', 'lt', 5)|list|length }}</h4>
+                            <p>需要补货的书籍</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 操作标签切换
+        document.querySelectorAll('.operation-tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                const operation = this.dataset.operation;
+                
+                // 移除所有活动状态
+                document.querySelectorAll('.operation-tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.operation-form').forEach(f => f.classList.remove('active'));
+                
+                // 添加活动状态
+                this.classList.add('active');
+                document.getElementById(operation + '-form').classList.add('active');
+            });
+        });
+
+        // 自动更新设置表单的最小值
+        document.querySelectorAll('select[name="book_id"]').forEach(select => {
+            select.addEventListener('change', function() {
+                const selectedOption = this.options[this.selectedIndex];
+                if (selectedOption.textContent.includes('当前:')) {
+                    const match = selectedOption.textContent.match(/当前: (\d+)本/);
+                    if (match) {
+                        const currentStock = parseInt(match[1]);
+                        const setForm = document.getElementById('set-form');
+                        if (setForm.contains(this)) {
+                            const quantityInput = setForm.querySelector('input[name="quantity"]');
+                            quantityInput.min = 0;
+                            quantityInput.placeholder = `设置数量 (当前: ${currentStock}本)`;
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
